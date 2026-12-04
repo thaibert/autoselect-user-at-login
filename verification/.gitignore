@@ -1,1 +1,2 @@
-**/*.iso
+node_modules/**
+.temp/**

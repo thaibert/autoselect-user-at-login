@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "types": ["node"],
+
+    // Treat files as modules even without import/export
+    "moduleDetection": "force",
+
+    // Preserve module syntax and use bundler-style resolution
+    "module": "Preserve",
+
+    // Check types without emitting JavaScript; tsx runs the source
+    "noEmit": true,
+
+    // Allow explicit TypeScript extensions in imports
+    "allowImportingTsExtensions": true,
+
+    // Allow JSON and JavaScript imports
+    "resolveJsonModule": true,
+    "allowJs": true,
+
+    // Enable TypeScript's interoperability checks for CommonJS imports
+    "esModuleInterop": true,
+
+    // Check compatibility with single-file transformation
+    "isolatedModules": true
+  }
+}

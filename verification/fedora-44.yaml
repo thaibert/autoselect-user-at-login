@@ -1,0 +1,54 @@
+base:
+  - template:fedora-44
+
+plain: true
+
+video:
+  display: default
+
+user:
+  name: the-user
+  comment: The User
+  uid: 1000
+
+env:
+  # TODO: also make sure that this is owned by 1000:1000?
+  #       i.e. don't require "sudo ydotool <...>"
+  #       (ydotool has `--socket-own 1000:1000`) 
+  YDOTOOL_SOCKET: /tmp/.ydotool_socket
+
+provision:
+  - mode: data
+    path: /etc/dnf/dnf.conf
+    content: |
+      [main]
+      max_parallel_downloads=20
+      max_downloads_per_mirror=10
+
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -euxo pipefail
+      echo "the-password" | passwd --stdin "{{.User}}"
+
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -euxo pipefail
+
+      dnf group install -y gnome-desktop
+      #dnf environment install -y workstation-product-environment
+
+      if [[ "$(systemctl get-default)" != "graphical.target" ]]; then
+        systemctl set-default graphical.target
+        reboot now
+      fi
+
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -euxo pipefail
+      dnf install -y ydotool
+      systemctl enable ydotool
+      systemctl start ydotool
+
