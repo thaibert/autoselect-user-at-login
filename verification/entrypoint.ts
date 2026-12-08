@@ -41,28 +41,55 @@ if (true) {
   ])
 }
 
-await myprocess.spawn(
-  ["limactl", "shell", name, "sudo", "tar", "-C", "/usr/share/gnome-shell/extensions", "-xzvf", "-"],
-  () => fs.readFileSync("../.dist/autoselect-user-at-login@thaibert.com.tgz"),
-)
-
-await myprocess.spawn(
-  [
-    "limactl",
-    "shell",
-    name,
-    "sudo", "tee", "/etc/dconf/db/gdm.d/99-the-plugin"
-  ],
-  () => [
-    `[org/gnome/shell]`,
-    `enabled-extensions=['autoselect-user-at-login@thaibert.com']`,
-  ].map(line => line + "\n").join(""),
-)
-
-await myprocess.spawn(["limactl", "shell", name, "sudo", "dconf", "update"])
-await myprocess.spawn(["limactl", "shell", name, "sudo", "reboot"])
-
 const out_dir = ".temp"
 fs.mkdirSync(out_dir, {recursive: true})
-await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}.png`)])
+
+await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}-cloud-init-finished.png`)])
+
+await retryingPromise(
+  { attempts: 10, ms_in_between: 1000 },
+  () => myprocess.spawn(
+    ["limactl", "shell", name, "sudo", "tar", "-C", "/usr/share/gnome-shell/extensions", "-xzvf", "-"],
+    () => fs.readFileSync("../.dist/autoselect-user-at-login@thaibert.com.tgz"),
+  ),
+)
+
+await retryingPromise(
+  { attempts: 10, ms_in_between: 1000 },
+  () => myprocess.spawn(
+    [
+      "limactl",
+      "shell",
+      name,
+      "sudo", "tee", "/etc/dconf/db/gdm.d/99-the-plugin"
+    ],
+    () => [
+      `[org/gnome/shell]`,
+      `enabled-extensions=['autoselect-user-at-login@thaibert.com']`,
+    ].map(line => line + "\n").join(""),
+  ),
+)
+
+await retryingPromise(
+  { attempts: 10, ms_in_between: 1000 },
+  () => myprocess.spawn(["limactl", "shell", name, "sudo", "dconf", "update"]),
+)
+
+await retryingPromise(
+  { attempts: 10, ms_in_between: 1000 },
+  () => myprocess.spawn(["limactl", "shell", name, "sudo", "reboot"]),
+)
+await retryingPromise(
+  { attempts: 60, ms_in_between: 1000 },
+  () => myprocess.spawn(["limactl", "shell", name, "sudo", "systemctl", "--no-pager", "status", "gdm.service"]),
+)
+
+await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}-extension-enabled.png`)])
+
+await myprocess.spawn(["limactl", "shell", name, "sudo", "ydotool", "type", "the-password"])
+await myprocess.spawn(["limactl", "shell", name, "sudo", "ydotool", "key", "28:1", "28:0"])
+
+await myprocess.spawn(["limactl", "shell", name, "sleep", "10s"])
+
+await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}-logged-in.png`)])
 
