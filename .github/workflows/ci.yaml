@@ -1,0 +1,53 @@
+name: CI Jobs
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch: # Allows you to run this workflow manually
+
+jobs:
+  build-the-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - run: "make extension"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: "dist/*.tgz"
+          archive: false
+
+  test-it-out:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up lima-vm
+        uses: lima-vm/lima-actions/setup@v1
+        id: lima-actions-setup
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/lima
+          key: lima-${{ steps.lima-actions-setup.outputs.version }}
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download extension built in the other job
+        uses: actions/download-artifact@v8
+        with:
+          path: "dist/"
+          merge-multiple: true
+
+      - name: Run test
+        working-directory: "verification/"
+        run: "npm test"
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          path: "verification/temp/*"
+

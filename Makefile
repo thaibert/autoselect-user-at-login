@@ -1,5 +1,5 @@
 uuid := $(shell jq -r ".uuid" extension/metadata.json)
-dist := .dist
+dist := dist
 
 .DEFAULT_GOAL := help
 

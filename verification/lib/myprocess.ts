@@ -3,11 +3,11 @@ import { pipeline } from "node:stream/promises"
 import * as child_process from "node:child_process"
 
 export const spawn =
-  async (argv: Array<string>, input?: () => void): Promise<{argv: Array<string>} & ({code: number} | {signal: string})> =>
+  async (argv: Array<string>, input?: string | Buffer | DataView): Promise<{argv: Array<string>} & ({code: number} | {signal: string})> =>
     new Promise(async (resolve, reject) => {
       const p = child_process.spawn(argv[0], argv.slice(1))
       if (input) {
-        p.stdin.write(input())
+        p.stdin.write(input)
         p.stdin.end()
       }
 

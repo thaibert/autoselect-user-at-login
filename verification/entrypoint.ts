@@ -1,4 +1,4 @@
-import * as fs from "node:fs"
+import * as fs from "node:fs/promises"
 import * as path from "node:path"
 import * as myprocess from "lib/myprocess"
 
@@ -41,16 +41,17 @@ if (true) {
   ])
 }
 
-const out_dir = ".temp"
-fs.mkdirSync(out_dir, {recursive: true})
+const out_dir = "temp"
+await fs.mkdir(out_dir, {recursive: true})
+await fs.writeFile(path.join(out_dir, ".gitignore"), "*")
 
 await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}-cloud-init-finished.png`)])
 
 await retryingPromise(
   { attempts: 10, ms_in_between: 1000 },
-  () => myprocess.spawn(
+  async () => myprocess.spawn(
     ["limactl", "shell", name, "sudo", "tar", "-C", "/usr/share/gnome-shell/extensions", "-xzvf", "-"],
-    () => fs.readFileSync("../.dist/autoselect-user-at-login@thaibert.com.tgz"),
+    await fs.readFile("../dist/autoselect-user-at-login@thaibert.com.tgz"),
   ),
 )
 
@@ -63,7 +64,7 @@ await retryingPromise(
       name,
       "sudo", "tee", "/etc/dconf/db/gdm.d/99-the-plugin"
     ],
-    () => [
+    [
       `[org/gnome/shell]`,
       `enabled-extensions=['autoselect-user-at-login@thaibert.com']`,
     ].map(line => line + "\n").join(""),
@@ -86,10 +87,12 @@ await retryingPromise(
 
 await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}-extension-enabled.png`)])
 
+await myprocess.spawn(["limactl", "shell", name, "sleep", "2s"])
 await myprocess.spawn(["limactl", "shell", name, "sudo", "ydotool", "type", "the-password"])
+
+await myprocess.spawn(["limactl", "shell", name, "sleep", "2s"])
 await myprocess.spawn(["limactl", "shell", name, "sudo", "ydotool", "key", "28:1", "28:0"])
 
 await myprocess.spawn(["limactl", "shell", name, "sleep", "10s"])
-
 await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}-logged-in.png`)])
 
