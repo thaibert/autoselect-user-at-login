@@ -1,103 +1,68 @@
-import * as child_process from "node:child_process"
 import * as fs from "node:fs"
 import * as path from "node:path"
+import * as myprocess from "lib/myprocess"
 
-{
-  const p = child_process.spawnSync("limactl", ["list"])
-  console.log(String(p.stdout))
-  console.log(String(p.stderr))
-}
+const retryingPromise: <T> ({attempts, ms_in_between}: {attempts: number, ms_in_between: number}, func: () => Promise<T>) => Promise<T> =
+  async ({attempts, ms_in_between}, func) => new Promise(async (resolve, reject) => {
+    let error: unknown
+    for (let n = 1; n <= attempts; n++) {
+      try {
+        resolve(await func())
+        return
+      } catch (e) {
+        error = e
+        if (n == attempts) {
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, ms_in_between))
+      }
+    }
+    reject(error)
+  })
+
+await myprocess.spawn(["limactl", "list"])
 
 const name = "fedora"
 if (true) {
-  {
-    const p = child_process.spawnSync("limactl", ["delete", name, "--force"])
-    console.log(String(p.stdout))
-    console.log(String(p.stderr))
-  }
-  
-  {
-    const p = child_process.spawnSync("limactl", ["start", "--name", name, "--tty=false", "fedora-44.yaml"])
-    console.log(String(p.stdout))
-    console.log(String(p.stderr))
-  }
+  await myprocess.spawn(["limactl", "delete", name, "--force", "--tty=false"])
+  await myprocess.spawn(["limactl", "create", "fedora-44.yaml", "--tty=false", "--name", name]),
+
+  await Promise.all([
+    myprocess.spawn(["limactl", "start", name, "--tty=false"]),
+    retryingPromise(
+      { attempts: 60, ms_in_between: 1000 },
+      () => myprocess.spawn([
+        "limactl", "shell",
+        "--tty=false", "--start=false", name,
+        "sudo", "sh", "-c",
+        `tail -n +0 -F /var/log/cloud-init-output.log | sed '/^cloud-init.*finished/I q'`
+      ])
+    ),
+  ])
 }
 
-{
-  const tar_file = fs.readFileSync("../.dist/autoselect-user-at-login@thaibert.com.tgz")
-  console.log("tar file:", tar_file.length, "bytes")
-  const p = child_process.spawnSync(
-    "limactl",
-    [
-      "shell",
-      name,
-      "sudo", "tar",
-      "-C", "/usr/share/gnome-shell/extensions",
-      "-xzvf", "-",
-    ],
-    {
-      input: tar_file,
-    },  
-  )
-  console.log(String(p.stdout))
-  console.log(String(p.stderr))
-}
+await myprocess.spawn(
+  ["limactl", "shell", name, "sudo", "tar", "-C", "/usr/share/gnome-shell/extensions", "-xzvf", "-"],
+  () => fs.readFileSync("../.dist/autoselect-user-at-login@thaibert.com.tgz"),
+)
 
-{
-  const p = child_process.spawnSync(
+await myprocess.spawn(
+  [
     "limactl",
-    [
-      "shell",
-      name,
-      "sudo", "tee", "/etc/dconf/db/gdm.d/99-the-plugin"
-    ],
-    {
-      input: [
-        `[org/gnome/shell]`,
-        `enabled-extensions=['autoselect-user-at-login@thaibert.com']`,
-      ].map(line => line + "\n").join("")
-    },
-  )
-  console.log(String(p.stdout))
-  console.log(String(p.stderr))
-}
+    "shell",
+    name,
+    "sudo", "tee", "/etc/dconf/db/gdm.d/99-the-plugin"
+  ],
+  () => [
+    `[org/gnome/shell]`,
+    `enabled-extensions=['autoselect-user-at-login@thaibert.com']`,
+  ].map(line => line + "\n").join(""),
+)
 
-{
-  const p = child_process.spawnSync(
-    "limactl",
-    [
-      "shell",
-      name,
-      "sudo", "dconf", "update",
-    ]
-  )
-  console.log(String(p.stdout))
-  console.log(String(p.stderr))
-}
-
-{
-  const p = child_process.spawnSync(
-    "limactl",
-    [
-      "shell",
-      name,
-      "sudo", "reboot", "now",
-    ]
-  )
-  console.log(String(p.stdout))
-  console.log(String(p.stderr))
-}
+await myprocess.spawn(["limactl", "shell", name, "sudo", "dconf", "update"])
+await myprocess.spawn(["limactl", "shell", name, "sudo", "reboot"])
 
 const out_dir = ".temp"
 fs.mkdirSync(out_dir, {recursive: true})
-{
-  const p = child_process.spawnSync(
-    "limactl",
-    [
-      "screenshot",
-      name,
-      "--output", path.join(out_dir, `${name}-${Date.now()}.png`)
-    ],
-  )
-}
+await myprocess.spawn(["limactl", "screenshot", name, "--output", path.join(out_dir, `${name}-${Date.now()}.png`)])
 

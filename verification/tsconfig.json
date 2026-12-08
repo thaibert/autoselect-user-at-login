@@ -2,6 +2,9 @@
   "compilerOptions": {
     "strict": true,
     "types": ["node"],
+    "paths": {
+      "*": ["./*"]
+    },
 
     // Treat files as modules even without import/export
     "moduleDetection": "force",
